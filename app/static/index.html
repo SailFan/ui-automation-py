@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pulse UI Automation (Python)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: #f5f7fa; color: #303133; }
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 210px; flex: 0 0 210px; background: #1f2937; color: #fff; display: flex; flex-direction: column; }
+  .logo { padding: 18px 20px; font-size: 15px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,.1); white-space: nowrap; }
+  .sidebar nav { padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .sidebar nav button { text-align: left; width: 100%; background: none; border: none; color: #d1d5db; padding: 10px 14px; border-radius: 6px; font-size: 14px; }
+  .sidebar nav button:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .sidebar nav button.active { background: #409eff; color: #fff; }
+  .side-foot { margin-top: auto; padding: 14px 20px; font-size: 11px; color: #6b7280; }
+  .content { flex: 1; min-width: 0; }
+  main { padding: 18px 22px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .toolbar h2 { font-size: 15px; margin: 0; }
+  button { cursor: pointer; border: 1px solid #dcdfe6; background: #fff; color: #303133; padding: 6px 12px; border-radius: 4px; font-size: 13px; }
+  button:hover { border-color: #409eff; color: #409eff; }
+  button.primary { background: #409eff; border-color: #409eff; color: #fff; }
+  button.danger { color: #f56c6c; border-color: #fbc4c4; }
+  button.link { border: none; background: none; padding: 2px 6px; color: #409eff; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #ebeef5; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid #ebeef5; text-align: left; font-size: 13px; }
+  th { background: #fafafa; color: #606266; font-weight: 600; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 12px; background: #ecf5ff; color: #409eff; }
+  .tag.green { background: #f0f9eb; color: #67c23a; }
+  .tag.red { background: #fef0f0; color: #f56c6c; }
+  .tag.gray { background: #f4f4f5; color: #909399; }
+  .muted { color: #909399; font-size: 12px; }
+  .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; z-index: 50; overflow: auto; padding: 40px 0; }
+  .modal-mask.open { display: flex; }
+  .modal { background: #fff; border-radius: 8px; width: 980px; max-width: 94vw; padding: 18px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.2); }
+  .modal.small { width: 520px; }
+  .modal.wide { width: 1100px; }
+  .modal h3 { margin: 0 0 14px; font-size: 16px; }
+  .form-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .form-row label { width: 80px; text-align: right; color: #606266; font-size: 13px; flex: 0 0 80px; }
+  input, select, textarea { border: 1px solid #dcdfe6; border-radius: 4px; padding: 6px 8px; font-size: 13px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #409eff; }
+  textarea { width: 100%; resize: vertical; }
+  .grow { flex: 1; }
+  .steps-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 8px; }
+  .steps-head b { font-size: 14px; }
+  .steps-table input, .steps-table select { width: 100%; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .result-img { width: 84px; height: 52px; object-fit: cover; border-radius: 4px; border: 1px solid #ebeef5; cursor: zoom-in; }
+  .empty { padding: 30px; text-align: center; color: #909399; font-size: 13px; background: #fff; border: 1px dashed #dcdfe6; border-radius: 6px; }
+  .alert { padding: 9px 12px; border-radius: 4px; font-size: 13px; margin-bottom: 10px; }
+  .alert.ok { background: #f0f9eb; color: #529b2e; }
+  .alert.err { background: #fef0f0; color: #c45656; }
+  .alert.info { background: #ecf5ff; color: #337ecc; }
+  .hint { font-size: 12px; color: #909399; }
+  #toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #303133; color: #fff; padding: 8px 16px; border-radius: 4px; font-size: 13px; display: none; z-index: 100; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">⚡ Pulse UI Automation</div>
+    <nav>
+      <button id="navUi" class="active" onclick="switchMenu('ui')">UI 自动化</button>
+      <button id="navSettings" onclick="switchMenu('settings')">系统设置</button>
+    </nav>
+    <div class="side-foot">Python + Playwright</div>
+  </aside>
+  <div class="content">
+    <main>
+      <section id="uiSection">
+    <div class="toolbar">
+      <h2>UI 用例</h2>
+      <div>
+        <button onclick="loadCases()">刷新</button>
+        <button class="primary" onclick="openCreate()">新建用例</button>
+      </div>
+    </div>
+    <div id="caseList"></div>
+  </section>
+
+  <section id="settingsSection" style="display:none">
+    <div class="toolbar">
+      <h2>APK 管理</h2>
+      <div>
+        <input type="file" id="apkFile" accept=".apk" style="display:none" onchange="uploadApk()" />
+        <button class="primary" onclick="document.getElementById('apkFile').click()">上传 APK</button>
+        <button onclick="loadApks()">刷新</button>
+      </div>
+    </div>
+    <div class="hint" style="margin-bottom:10px">用于移动端 App 自动化：上传 Android APK 包，供后续原生 App 用例选用。</div>
+    <div id="apkList"></div>
+  </section>
+</main>
+  </div>
+</div>
+
+<div class="modal-mask" id="editorMask">
+  <div class="modal">
+    <h3 id="editorTitle">新建 UI 用例</h3>
+    <div class="form-row"><label>用例名</label><input id="caseName" class="grow" placeholder="如 登录-下单主流程" /></div>
+    <div class="form-row"><label>浏览器</label>
+      <select id="caseBrowser">
+        <option value="chrome">Chrome</option>
+        <option value="firefox">Firefox</option>
+        <option value="webkit">WebKit</option>
+      </select>
+    </div>
+    <div class="form-row"><label>设备</label>
+      <select id="caseDevice"></select>
+    </div>
+    <div class="form-row"><label>变量</label>
+      <textarea id="caseVariables" rows="3" placeholder='JSON，如 {"username":"alice"}'></textarea>
+    </div>
+    <div class="form-row"><label>调试 baseUrl</label>
+      <input id="caseBaseUrl" class="grow" placeholder="可选，如 https://www.saucedemo.com（goto 用相对路径时拼接）" />
+    </div>
+    <div class="form-row"><label>描述</label><input id="caseDescription" class="grow" placeholder="可选" /></div>
+
+    <div class="steps-head">
+      <b>步骤编排</b>
+      <div>
+        <span class="hint" style="margin-right:8px">选择器和值支持 {{变量}}</span>
+        <button onclick="addStep()">+ 添加步骤</button>
+      </div>
+    </div>
+    <table class="steps-table">
+      <thead><tr><th style="width:44px">#</th><th style="width:160px">动作</th><th>选择器 / 路径</th><th>值</th><th style="width:110px">超时(ms)</th><th style="width:120px">操作</th></tr></thead>
+      <tbody id="stepsBody"></tbody>
+    </table>
+
+    <div class="modal-footer">
+      <label style="margin-right:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:#606266;cursor:pointer">
+        <input type="checkbox" id="debugShowBrowser" checked /> 显示浏览器窗口
+      </label>
+      <button onclick="closeModal('editorMask')">取消</button>
+      <button onclick="debugEditor()">试运行</button>
+      <button class="primary" onclick="saveCase()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="runMask">
+  <div class="modal small">
+    <h3>运行用例</h3>
+    <div class="form-row"><label>baseUrl</label><input id="runBaseUrl" class="grow" placeholder="可选，goto 用相对路径时拼接" /></div>
+    <div class="hint">执行会创建一条运行记录，可在「记录」中查看每一步和截图。</div>
+    <div class="modal-footer">
+      <button onclick="closeModal('runMask')">取消</button>
+      <button class="primary" onclick="startRun()">运行</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="resultMask">
+  <div class="modal wide">
+    <h3>运行结果</h3>
+    <div id="resultAlert"></div>
+    <div id="diagBody"></div>
+    <div id="resultBody"></div>
+    <div class="modal-footer"><button onclick="closeModal('resultMask')">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal-mask" id="historyMask">
+  <div class="modal wide">
+    <h3>运行记录</h3>
+    <div id="historyBody"></div>
+    <div class="modal-footer"><button onclick="closeModal('historyMask')">关闭</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let actionDefs = [];
+let deviceDefs = [];
+let cases = [];
+let steps = [];
+let editingId = null;
+let runCaseId = null;
+let pollTimer = null;
+let currentRun = null;
+let apkListData = [];
+let pickTimer = null;
+let pickingStep = -1;
+
+async function loadMeta() {
+  const data = await api("/api/actions");
+  actionDefs = data.actions || [];
+  deviceDefs = data.devices || [];
+  renderDevices();
+}
+
+function renderDevices() {
+  const sel = document.getElementById("caseDevice");
+  sel.innerHTML = deviceDefs.map((d) => `<option value="${esc(d.value)}">${esc(d.label)}</option>`).join("");
+}
+
+function switchMenu(menu) {
+  const ui = document.getElementById("uiSection");
+  const settings = document.getElementById("settingsSection");
+  document.getElementById("navUi").classList.toggle("active", menu === "ui");
+  document.getElementById("navSettings").classList.toggle("active", menu === "settings");
+  ui.style.display = menu === "ui" ? "" : "none";
+  settings.style.display = menu === "settings" ? "" : "none";
+  if (menu === "settings") loadApks();
+}
+
+async function pickSelector(stepIndex) {
+  pickingStep = stepIndex;
+  const baseUrl = document.getElementById("caseBaseUrl").value || null;
+  try {
+    toast("已打开拾取窗口，点击页面元素…");
+    const res = await api("/api/pick/start", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseUrl })
+    });
+    clearInterval(pickTimer);
+    pickTimer = setInterval(async () => {
+      try {
+        const p = await api(`/api/pick/${res.id}`);
+        if (p.status === "picked" && p.selector) {
+          clearInterval(pickTimer);
+          steps[pickingStep].selector = p.selector;
+          renderSteps();
+          toast("已拾取：" + p.selector);
+          await api(`/api/pick/${res.id}/stop`, { method: "POST" });
+        } else if (p.status === "error") {
+          clearInterval(pickTimer);
+          toast("拾取失败：" + (p.error || "未知错误"));
+        } else if (p.status === "closed") {
+          clearInterval(pickTimer);
+          toast("拾取已关闭");
+        }
+      } catch (e) { clearInterval(pickTimer); toast(e.message); }
+    }, 800);
+  } catch (e) { toast(e.message); }
+}
+
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => (el.style.display = "none"), 2200);
+}
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.message || `HTTP ${res.status}`);
+  return data;
+}
+
+async function loadCases() {
+  cases = await api("/api/ui-cases");
+  const box = document.getElementById("caseList");
+  if (!cases.length) {
+    box.innerHTML = '<div class="empty">暂无 UI 用例，点击右上角「新建用例」</div>';
+    return;
+  }
+  box.innerHTML = `<table><thead><tr>
+    <th>用例名</th><th style="width:110px">浏览器</th><th style="width:110px">设备</th><th style="width:90px">步骤数</th>
+    <th>描述</th><th style="width:170px">更新时间</th><th style="width:210px">操作</th>
+    </tr></thead><tbody>${cases.map((c) => `<tr>
+      <td>${esc(c.name)}</td>
+      <td><span class="tag">${esc(c.browser)}</span></td>
+      <td><span class="tag ${c.device && c.device !== "desktop" ? "green" : ""}">${esc(c.device || "desktop")}</span></td>
+      <td>${parseSteps(c.steps).length}</td>
+      <td class="muted">${esc(c.description || "-")}</td>
+      <td class="muted">${new Date(c.updated_at * 1000).toLocaleString()}</td>
+      <td>
+        <button class="link" onclick="openEdit('${c.id}')">编辑</button>
+        <button class="link" onclick="openRun('${c.id}')">运行</button>
+        <button class="link" onclick="openHistory('${c.id}')">记录</button>
+        <button class="link" style="color:#f56c6c" onclick="removeCase('${c.id}')">删除</button>
+      </td></tr>`).join("")}</tbody></table>`;
+}
+
+function parseSteps(raw) {
+  try { return JSON.parse(raw || "[]"); } catch { return []; }
+}
+
+function openCreate() {
+  editingId = null;
+  steps = [{ action: "goto", selector: "/", value: "", timeout: 15000 }];
+  document.getElementById("editorTitle").textContent = "新建 UI 用例";
+  document.getElementById("caseName").value = "";
+  document.getElementById("caseBrowser").value = "chrome";
+  document.getElementById("caseDevice").value = "desktop";
+  document.getElementById("caseVariables").value = "";
+  document.getElementById("caseDescription").value = "";
+  document.getElementById("caseBaseUrl").value = "";
+  renderSteps();
+  openModal("editorMask");
+}
+
+function openEdit(id) {
+  const c = cases.find((x) => x.id === id);
+  if (!c) return;
+  editingId = id;
+  steps = parseSteps(c.steps);
+  document.getElementById("editorTitle").textContent = "编辑 UI 用例";
+  document.getElementById("caseName").value = c.name;
+  document.getElementById("caseBrowser").value = c.browser || "chrome";
+  document.getElementById("caseDevice").value = c.device || "desktop";
+  document.getElementById("caseVariables").value = c.variables || "";
+  document.getElementById("caseDescription").value = c.description || "";
+  document.getElementById("caseBaseUrl").value = c.base_url || "";
+  renderSteps();
+  openModal("editorMask");
+}
+
+function placeholder(step) {
+  const a = (step.action || "").toLowerCase();
+  if (a === "goto") return ["/login 或 https://...", "可留空"];
+  if (a === "fill") return ["输入框选择器", "要输入的内容"];
+  if (a === "select") return ["下拉框选择器", "选项值"];
+  if (a === "asserttext") return ["元素选择器", "预期文本"];
+  if (a === "wait") return ["元素选择器（等元素出现，可留空）", "毫秒，如 1000（或 visible）"];
+  if (a === "js") return ["可留空", "JS 代码"];
+  if (a === "upload") return ["file input 选择器", "文件绝对路径"];
+  if (a === "swipe") return ["滑动区域（可留空）", "方向 up/down/left/right，如 down:300"];
+  if (a === "scroll") return ["目标元素（可留空）", "top / bottom / 像素"];
+  if (a === "tap") return ["CSS / XPath", "可留空"];
+  if (a === "longpress") return ["CSS / XPath", "毫秒，默认 800"];
+  return ["CSS / XPath", "可留空"];
+}
+
+function renderSteps() {
+  const body = document.getElementById("stepsBody");
+  body.innerHTML = steps.map((s, i) => {
+    const [selPh, valPh] = placeholder(s);
+    return `<tr>
+      <td>${i + 1}</td>
+      <td><select onchange="updateStep(${i},'action',this.value)">${actionDefs.map((a) => `<option value="${a.name}" ${s.action === a.name ? "selected" : ""}>${a.label}</option>`).join("")}</select></td>
+      <td style="display:flex;gap:4px;align-items:center">
+        <input class="grow" value="${esc(s.selector || "")}" placeholder="${selPh}" oninput="updateStep(${i},'selector',this.value)" />
+        <button class="link" title="拾取元素" onclick="pickSelector(${i})">🎯</button>
+      </td>
+      <td><input value="${esc(s.value || "")}" placeholder="${valPh}" oninput="updateStep(${i},'value',this.value)" /></td>
+      <td><input type="number" value="${s.timeout || 15000}" oninput="updateStep(${i},'timeout',Number(this.value))" /></td>
+      <td>
+        <button class="link" onclick="moveStep(${i},-1)" ${i === 0 ? "disabled" : ""}>上移</button>
+        <button class="link" onclick="moveStep(${i},1)" ${i === steps.length - 1 ? "disabled" : ""}>下移</button>
+        <button class="link" style="color:#f56c6c" onclick="removeStep(${i})">删除</button>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function updateStep(i, key, value) { steps[i][key] = value; }
+function addStep() { steps.push({ action: "click", selector: "", value: "", timeout: 15000 }); renderSteps(); }
+function removeStep(i) { steps.splice(i, 1); renderSteps(); }
+function moveStep(i, delta) {
+  const t = i + delta;
+  if (t < 0 || t >= steps.length) return;
+  const [item] = steps.splice(i, 1);
+  steps.splice(t, 0, item);
+  renderSteps();
+}
+
+async function saveCase() {
+  const name = document.getElementById("caseName").value.trim();
+  if (!name) return toast("请填写用例名");
+  const payload = {
+    name,
+    description: document.getElementById("caseDescription").value,
+    browser: document.getElementById("caseBrowser").value,
+    device: document.getElementById("caseDevice").value,
+    steps: JSON.stringify(steps),
+    variables: document.getElementById("caseVariables").value || "{}",
+    baseUrl: document.getElementById("caseBaseUrl").value || null
+  };
+  try {
+    if (editingId) await api(`/api/ui-cases/${editingId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    else await api("/api/ui-cases", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    closeModal("editorMask");
+    toast("已保存");
+    loadCases();
+  } catch (e) { toast(e.message); }
+}
+
+async function removeCase(id) {
+  if (!confirm("确认删除该用例？运行记录会保留。")) return;
+  await api(`/api/ui-cases/${id}`, { method: "DELETE" });
+  toast("已删除");
+  loadCases();
+}
+
+async function debugEditor() {
+  const payload = {
+    browser: document.getElementById("caseBrowser").value,
+    device: document.getElementById("caseDevice").value,
+    steps: JSON.stringify(steps),
+    variables: document.getElementById("caseVariables").value || "{}",
+    baseUrl: document.getElementById("caseBaseUrl").value || null,
+    headless: !document.getElementById("debugShowBrowser").checked
+  };
+  try {
+    const res = await api("/api/ui-cases/debug", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    document.getElementById("diagBody").innerHTML = "";
+    closeModal("editorMask");
+    openModal("resultMask");
+    pollRun(res.runId, true);
+  } catch (e) { toast(e.message); }
+}
+
+function openRun(id) {
+  runCaseId = id;
+  const c = cases.find((x) => x.id === id);
+  document.getElementById("runBaseUrl").value = (c && c.base_url) || "";
+  openModal("runMask");
+}
+
+async function startRun() {
+  try {
+    const run = await api(`/api/ui-cases/${runCaseId}/trigger`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseUrl: document.getElementById("runBaseUrl").value || null })
+    });
+    closeModal("runMask");
+    openModal("resultMask");
+    pollRun(run.id);
+  } catch (e) { toast(e.message); }
+}
+
+async function pollRun(runId, isDebug) {
+  clearInterval(pollTimer);
+  const url = isDebug ? `/api/debug-runs/${runId}` : `/api/ui-runs/${runId}`;
+  const tick = async () => {
+    try {
+      const run = await api(url);
+      currentRun = run;
+      showResult(run);
+      if (["SUCCESS", "FAILED"].includes(run.status)) clearInterval(pollTimer);
+    } catch (e) { clearInterval(pollTimer); toast(e.message); }
+  };
+  await tick();
+  pollTimer = setInterval(tick, 500);
+}
+
+function showResult(run) {
+  const st = run.status;
+  const cls = st === "SUCCESS" ? "ok" : st === "FAILED" ? "err" : "info";
+  const statusText = st === "SUCCESS" ? "成功" : st === "FAILED" ? "失败" : st === "RUNNING" ? "执行中" : "排队中";
+  document.getElementById("resultAlert").innerHTML =
+    `<div class="alert ${cls}">${statusText} · ${esc(run.message || "")}</div>`;
+  const stepsData = run.steps || [];
+  if (!stepsData.length) {
+    document.getElementById("resultBody").innerHTML =
+      `<div class="empty">${st === "RUNNING" ? "正在启动浏览器…" : "暂无步骤"}</div>`;
+    return;
+  }
+  document.getElementById("resultBody").innerHTML = `<table><thead><tr>
+    <th style="width:44px">#</th><th style="width:110px">动作</th><th>选择器</th>
+    <th style="width:90px">结果</th><th style="width:90px">耗时(ms)</th><th>错误</th><th style="width:110px">截图</th><th style="width:90px">操作</th>
+    </tr></thead><tbody>${stepsData.map((s) => `<tr>
+      <td>${s.seq}</td><td>${esc(s.action)}</td><td class="muted">${esc(s.selector || "-")}</td>
+      <td><span class="tag ${s.status === "SUCCESS" ? "green" : "red"}">${esc(s.status === "SUCCESS" ? "成功" : "失败")}</span></td>
+      <td>${s.durationMs || 0}</td><td class="muted">${esc(s.error || "-")}</td>
+      <td>${s.screenshot ? `<img class="result-img" src="${s.screenshot}" onclick="window.open(this.src)" />` : (s.artifactUrl ? `<img class="result-img" src="${s.artifactUrl}" onclick="window.open(this.src)" />` : "-")}</td>
+      <td>${s.status === "FAILED" ? `<button class="link" onclick="diagnoseStep(${s.seq})">AI 诊断</button>` : ""}</td>
+    </tr>`).join("")}</tbody></table>`;
+}
+
+async function diagnoseStep(seq) {
+  if (!currentRun) return;
+  const failed = (currentRun.steps || []).find((s) => s.seq === seq);
+  try {
+    toast("AI 诊断中…");
+    const diag = await api("/api/diagnose", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ steps: failed ? [failed] : [], message: failed ? failed.error : currentRun.message })
+    });
+    showDiagnosis(diag);
+  } catch (e) { toast(e.message); }
+}
+
+function showDiagnosis(diag) {
+  document.getElementById("diagBody").innerHTML =
+    `<div class="alert info"><b>AI 诊断</b> · 置信度：${esc(diag.confidence || "-")}<br>` +
+    `<b>结论：</b>${esc(diag.summary || "-")}<br>` +
+    `<b>根因：</b>${esc(diag.root_cause || "-")}<br>` +
+    `<b>建议：</b>${esc(diag.suggestion || "-")}` +
+    (diag.fixed_selector ? `<br><b>建议选择器：</b><code>${esc(diag.fixed_selector)}</code>` : "") +
+    `</div>`;
+}
+
+async function openHistory(caseId) {
+  const runs = await api(`/api/ui-cases/runs?caseId=${caseId}`);
+  document.getElementById("historyBody").innerHTML = runs.length ? `<table><thead><tr>
+    <th style="width:90px">状态</th><th>信息</th><th style="width:170px">时间</th><th style="width:80px">操作</th>
+    </tr></thead><tbody>${runs.map((r) => `<tr>
+      <td><span class="tag ${r.status === "SUCCESS" ? "green" : r.status === "FAILED" ? "red" : "gray"}">${esc(r.status)}</span></td>
+      <td class="muted">${esc(r.message || "-")}</td>
+      <td class="muted">${new Date(r.created_at * 1000).toLocaleString()}</td>
+      <td><button class="link" onclick="closeModal('historyMask');openModal('resultMask');pollRun('${r.id}')">详情</button></td>
+    </tr>`).join("")}</tbody></table>` : '<div class="empty">暂无运行记录</div>';
+  openModal("historyMask");
+}
+
+loadMeta().catch((e) => toast(e.message));
+loadCases();
+
+// ---------------------------------------------------------------- 系统设置 / APK 管理
+
+function fmtSize(bytes) {
+  if (bytes == null) return "-";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+
+async function loadApks() {
+  try { apkListData = await api("/api/apks"); } catch (e) { toast(e.message); return; }
+  const box = document.getElementById("apkList");
+  if (!apkListData.length) {
+    box.innerHTML = '<div class="empty">暂无 APK，点击右上角「上传 APK」</div>';
+    return;
+  }
+  box.innerHTML = `<table><thead><tr>
+    <th>文件名</th><th style="width:120px">大小</th><th style="width:180px">上传时间</th><th style="width:80px">操作</th>
+    </tr></thead><tbody>${apkListData.map((a, i) => `<tr>
+      <td>${esc(a.name)}</td>
+      <td>${fmtSize(a.size)}</td>
+      <td class="muted">${new Date(a.modified_at * 1000).toLocaleString()}</td>
+      <td><button class="link" style="color:#f56c6c" onclick="removeApk(${i})">删除</button></td>
+    </tr>`).join("")}</tbody></table>`;
+}
+
+async function uploadApk() {
+  const input = document.getElementById("apkFile");
+  const file = input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    toast("上传中…");
+    const res = await fetch("/api/apks", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    input.value = "";
+    toast("上传成功");
+    loadApks();
+  } catch (e) { toast(e.message); }
+}
+
+async function removeApk(index) {
+  const item = apkListData[index];
+  if (!item) return;
+  if (!confirm(`确认删除 APK「${item.name}」？`)) return;
+  try {
+    await api(`/api/apks/${encodeURIComponent(item.name)}`, { method: "DELETE" });
+    toast("已删除");
+    loadApks();
+  } catch (e) { toast(e.message); }
+}
+</script>
+</body>
+</html>

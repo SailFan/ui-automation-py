@@ -1,0 +1,6 @@
+﻿.venv
+artifacts
+pulse_ui.db
+__pycache__
+*.pyc
+.git
